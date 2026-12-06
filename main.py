@@ -5,6 +5,7 @@ from fastapi import FastAPI, Request, WebSocket
 from fastapi.responses import StreamingResponse
 from starlette.background import BackgroundTask
 
+# ЭНЭ МӨР ДЭЭР ӨӨРИЙНХӨӨ ЯГ ЗӨВ HUGGING FACE ХАЯГИЙГ ТАВИАРАЙ (https://-гүй)
 TARGET_HOST = "chingun1-huurhnuu-ai-4-uuree.hf.space"
 TARGET_HTTP = f"https://{TARGET_HOST}"
 TARGET_WS = f"wss://{TARGET_HOST}"
@@ -12,11 +13,18 @@ TARGET_WS = f"wss://{TARGET_HOST}"
 app = FastAPI()
 client = httpx.AsyncClient(base_url=TARGET_HTTP, timeout=120.0, follow_redirects=True)
 
+
 @app.websocket("/ws/live")
 async def proxy_ws(ws: WebSocket):
     await ws.accept()
     try:
-        async with websockets.connect(f"{TARGET_WS}/ws/live") as upstream:
+        async with websockets.connect(
+            f"{TARGET_WS}/ws/live",
+            origin=TARGET_HTTP,
+            ping_interval=20,
+            ping_timeout=20,
+        ) as upstream:
+
             async def client_to_upstream():
                 try:
                     while True:
@@ -49,29 +57,35 @@ async def proxy_ws(ws: WebSocket):
         except Exception:
             pass
 
+
 @app.api_route("/{path:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"])
 async def proxy_http(path: str, request: Request):
     url = f"/{path}"
     if request.url.query:
         url += f"?{request.url.query}"
 
-    excluded = {"host", "content-length", "transfer-encoding", "connection"}
+    excluded = {"host", "content-length", "transfer-encoding", "connection", "origin", "referer"}
     headers = {k: v for k, v in request.headers.items() if k.lower() not in excluded}
-    body = await request.body()
+    headers["host"] = TARGET_HOST
+    headers["origin"] = TARGET_HTTP
+    headers["referer"] = f"{TARGET_HTTP}/"
 
+    body = await request.body()
     req = client.build_request(request.method, url, headers=headers, content=body)
     resp = await client.send(req, stream=True)
 
     resp_headers = {
-        k: v for k, v in resp.headers.items()
+        k: v
+        for k, v in resp.headers.items()
         if k.lower() not in {"content-encoding", "content-length", "transfer-encoding", "connection"}
     }
     return StreamingResponse(
-        resp.aiter_raw(),
+        resp.aiter_bytes(),
         status_code=resp.status_code,
         headers=resp_headers,
         background=BackgroundTask(resp.aclose),
     )
+
 
 if __name__ == "__main__":
     import uvicorn
