@@ -5,7 +5,7 @@ from fastapi import FastAPI, Request, WebSocket
 from fastapi.responses import StreamingResponse
 from starlette.background import BackgroundTask
 
-# ЭНЭ МӨР ДЭЭР ӨӨРИЙНХӨӨ ЯГ ЗӨВ HUGGING FACE ХАЯГИЙГ ТАВИАРАЙ (https://-гүй)
+# Өөрийнхөө Hugging Face Space хаягийг https://-гүйгээр энд тавина
 TARGET_HOST = "chingun1-huurhnuu-ai-4-uuree.hf.space"
 TARGET_HTTP = f"https://{TARGET_HOST}"
 TARGET_WS = f"wss://{TARGET_HOST}"
